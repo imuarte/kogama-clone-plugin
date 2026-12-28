@@ -81,7 +81,7 @@ try:
         time.sleep(2.5); shot("plugins"); tree("plugins")
         go(find("Add plugin...", ("Button",)))
         time.sleep(3); shot("dialog"); tree("dialog")
-        go(find("Downloads", ("TreeItem", "ListItem"))); time.sleep(2); shot("downloads"); tree("downloads")
+        go(find("Downloads (pinned)", ("TreeItem", "ListItem"))); time.sleep(2); shot("downloads"); tree("downloads")
         go(find("kogablocks", ("ListItem", "Edit", "DataItem")), 2)
         time.sleep(5); shot("added"); tree("added")
         time.sleep(3)
