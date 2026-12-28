@@ -10,7 +10,7 @@ jobs:
         shell: pwsh
         run: |
           choco install ffmpeg -y --no-progress | Select-Object -Last 3
-          pip install pyautogui pywin32
+          pip install pyautogui pywin32 pillow pyscreeze
           Invoke-WebRequest https://github.com/openkogama/openkogama-launcher/releases/latest/download/OpenKogamaLauncher-win-Setup.exe -OutFile $env:TEMP\setup.exe
           Start-Process $env:TEMP\setup.exe -ArgumentList '--silent'
           for ($i = 0; $i -lt 90 -and !(Test-Path "$env:LocalAppData\OpenKogamaLauncher\current\server\OpenKogama.Api.dll"); $i++) { Start-Sleep 2 }

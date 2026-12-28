@@ -54,7 +54,10 @@ def build():
 for h in windows():
     print("open:", win32gui.GetClassName(h), win32gui.GetWindowText(h))
     if win32gui.GetClassName(h) not in ("Progman", "Shell_TrayWnd", "WorkerW"):
-        win32gui.ShowWindow(h, win32con.SW_MINIMIZE)
+        if win32gui.GetClassName(h) == "#32770":
+            win32gui.PostMessage(h, win32con.WM_CLOSE, 0, 0)
+        else:
+            win32gui.ShowWindow(h, win32con.SW_MINIMIZE)
 
 old = windows()
 os.startfile("C:\\clone")
