@@ -66,9 +66,17 @@ try:
     shot("start"); tree("start")
     for h in visible():
         if h not in old: print(win32gui.GetWindowText(h), win32gui.GetClassName(h), win32gui.GetWindowRect(h))
+    main = [h for h in visible() if win32gui.GetWindowText(h) == "OpenKogama"][0]
+    win32gui.ShowWindow(main, win32con.SW_MAXIMIZE)
+    pg.moveTo(640, 500)
+    time.sleep(2)
     rec = subprocess.Popen("ffmpeg -y -v error -f gdigrab -framerate 30 -i desktop -c:v libx264 -crf 12 -preset veryfast -pix_fmt yuv420p out/screen.mp4", stdin=subprocess.PIPE)
     time.sleep(3)
     try:
+        go(find("File", ("MenuItem",)))
+        time.sleep(1.5); shot("menu"); tree("menu")
+        go(find("Server and plugins...", ("MenuItem",)))
+        time.sleep(2.5); shot("server"); tree("server")
         go(find("Plugins", ("TabItem", "Button", "ListItem", "RadioButton", "CheckBox")))
         time.sleep(2.5); shot("plugins"); tree("plugins")
         go(find("Add plugin...", ("Button",)))
