@@ -81,8 +81,8 @@ try:
         time.sleep(2.5); shot("plugins"); tree("plugins")
         go(find("Add plugin...", ("Button",)))
         time.sleep(3); shot("dialog"); tree("dialog")
-        pg.hotkey("alt", "d"); time.sleep(.4); pg.write("Downloads\n", interval=.03); time.sleep(2); shot("downloads"); tree("downloads")
-        go(find("kogablocks.zip", ("ListItem", "Edit", "DataItem")), 2)
+        go(find("Downloads", ("TreeItem", "ListItem"))); time.sleep(2); shot("downloads"); tree("downloads")
+        go(find("kogablocks", ("ListItem", "Edit", "DataItem")), 2)
         time.sleep(5); shot("added"); tree("added")
         time.sleep(3)
     finally:
