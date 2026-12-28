@@ -1,131 +1,83 @@
-import os, subprocess, sys, time
+import os, subprocess, sys, time, traceback
 import pyautogui as pg
 import win32con, win32gui
+from pywinauto import Desktop
 
 os.makedirs("out", exist_ok=True)
 pg.FAILSAFE = False
-print(pg.size())
-start = 0
-marks = open("out/marks.txt", "w")
+n = 0
 
 
-def mark(name):
-    marks.write(f"{time.time() - start:.2f} {name}\n")
-    marks.flush()
-    pg.screenshot(f"out/{name}.png")
+def shot(name):
+    global n
+    n += 1
+    pg.screenshot(f"out/{n:02d}-{name}.png")
 
 
-def windows():
+def tree(name):
+    with open(f"out/tree-{name}.txt", "w", encoding="utf-8") as f:
+        for w in Desktop(backend="uia").windows():
+            f.write(f"## {w.window_text()} {w.class_name()} {w.rectangle()}\n")
+            if w.class_name() in ("Progman", "Shell_TrayWnd"): continue
+            try:
+                for d in w.descendants():
+                    f.write(f"  {d.element_info.control_type} | {d.window_text()!r} | {d.rectangle()}\n")
+            except Exception as e: f.write(str(e))
+
+
+def find(text, kinds=None, seconds=15):
+    end = time.time() + seconds
+    while time.time() < end:
+        for w in Desktop(backend="uia").windows():
+            if w.class_name() in ("Progman", "Shell_TrayWnd"): continue
+            try:
+                for d in w.descendants():
+                    if d.window_text().strip() == text and (not kinds or d.element_info.control_type in kinds):
+                        r = d.rectangle()
+                        if r.width() > 0: return r
+            except Exception: pass
+        time.sleep(.4)
+    shot("missing"); tree("missing"); raise Exception("missing " + text)
+
+
+def go(r, click=1, t=.8):
+    pg.moveTo((r.left + r.right) // 2, (r.top + r.bottom) // 2, t, pg.easeInOutQuad)
+    time.sleep(.35)
+    if click: pg.click(clicks=click, interval=.12)
+
+
+def visible():
     found = []
     win32gui.EnumWindows(lambda h, _: found.append(h) if win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h) else None, None)
     return found
 
 
-def wait(old, seconds=20):
-    end = time.time() + seconds
-    while time.time() < end:
-        new = [h for h in windows() if h not in old]
-        if new:
-            time.sleep(1)
-            print(win32gui.GetClassName(new[0]), win32gui.GetWindowText(new[0]))
-            return new[0]
-        time.sleep(.2)
-    pg.screenshot("out/failed.png")
-    sys.exit("no window")
-
-
-def place(h, x, y, w, hh):
-    win32gui.ShowWindow(h, win32con.SW_RESTORE)
-    win32gui.MoveWindow(h, x, y, w, hh, True)
-
-
-def front(h):
-    pg.press("alt")
-    win32gui.SetForegroundWindow(h)
-    time.sleep(.5)
-
-
-def build():
-    pg.write("dotnet build", interval=.09)
-    time.sleep(.6)
-    pg.press("enter")
-
-
-for h in windows():
-    print("open:", win32gui.GetClassName(h), win32gui.GetWindowText(h))
-    if win32gui.GetClassName(h) not in ("Progman", "Shell_TrayWnd", "WorkerW"):
-        if win32gui.GetClassName(h) == "#32770":
-            win32gui.PostMessage(h, win32con.WM_CLOSE, 0, 0)
-        else:
-            win32gui.ShowWindow(h, win32con.SW_MINIMIZE)
-
-old = windows()
-os.startfile("C:\\clone")
-folder = wait(old)
-place(folder, 0, 0, 1280, 672)
-pg.moveTo(900, 520)
-time.sleep(2)
-rec = subprocess.Popen("ffmpeg -y -v error -f gdigrab -framerate 30 -i desktop -c:v libx264 -crf 12 -preset veryfast -pix_fmt yuv420p out/screen.mp4", stdin=subprocess.PIPE)
-start = time.time()
-time.sleep(4)
-mark("1-folder")
-pg.moveTo(640, 62, 1.2, pg.easeInOutQuad)
-time.sleep(.5)
-mark("2-address")
-pg.hotkey("ctrl", "l")
-time.sleep(1.2)
-pg.write("cmd", interval=.25)
-time.sleep(1.5)
-mark("3-cmd")
-old = windows()
-pg.press("enter")
-console = wait(old)
-place(console, 60, 90, 1160, 560)
-front(console)
-time.sleep(2.5)
-mark("4-black")
-build()
-time.sleep(30)
-mark("5-built")
-old = windows()
-subprocess.Popen(["notepad", "C:\\clone\\clone.cs"])
-note = wait(old)
-place(note, 0, 0, 1280, 672)
-front(note)
-time.sleep(3)
-mark("6-notepad")
-for _ in range(5):
-    pg.press("down")
-    time.sleep(.12)
-pg.press("end")
-time.sleep(1)
-for _ in range(2):
-    pg.press("backspace")
-    time.sleep(.25)
-pg.write("50", interval=.3)
-time.sleep(1)
-pg.hotkey("ctrl", "s")
-time.sleep(1.5)
-mark("7-edited")
-front(console)
-pg.write("cls\n")
-time.sleep(1)
-build()
-time.sleep(12)
-mark("8-failed")
-front(note)
-time.sleep(1.5)
-pg.write(";")
-time.sleep(1)
-pg.hotkey("ctrl", "s")
-time.sleep(1.5)
-mark("9-fixed")
-front(console)
-pg.write("cls\n")
-time.sleep(1)
-build()
-time.sleep(12)
-mark("10-works")
-rec.communicate(b"q")
-plugins = os.path.expandvars(r"%LocalAppData%\OpenKogama\OpenKogama Launcher\server\plugins")
-print(os.listdir(plugins))
+try:
+    for h in visible():
+        c = win32gui.GetClassName(h)
+        if c == "#32770": win32gui.PostMessage(h, win32con.WM_CLOSE, 0, 0)
+        elif c not in ("Progman", "Shell_TrayWnd", "WorkerW"): win32gui.ShowWindow(h, win32con.SW_MINIMIZE)
+    base = os.path.expandvars(r"%LocalAppData%\OpenKogamaLauncher\current")
+    print(os.listdir(base))
+    exe = [f for f in os.listdir(base) if f.lower().endswith(".exe") and "launcher" in f.lower()][0]
+    old = visible()
+    subprocess.Popen([os.path.join(base, exe)], cwd=base)
+    time.sleep(15)
+    shot("start"); tree("start")
+    for h in visible():
+        if h not in old: print(win32gui.GetWindowText(h), win32gui.GetClassName(h), win32gui.GetWindowRect(h))
+    rec = subprocess.Popen("ffmpeg -y -v error -f gdigrab -framerate 30 -i desktop -c:v libx264 -crf 12 -preset veryfast -pix_fmt yuv420p out/screen.mp4", stdin=subprocess.PIPE)
+    time.sleep(3)
+    try:
+        go(find("Plugins", ("TabItem", "Button", "ListItem", "RadioButton", "CheckBox")))
+        time.sleep(2.5); shot("plugins"); tree("plugins")
+        go(find("Add plugin...", ("Button",)))
+        time.sleep(3); shot("dialog"); tree("dialog")
+        pg.hotkey("alt", "d"); time.sleep(.4); pg.write("Downloads\n", interval=.03); time.sleep(2); shot("downloads"); tree("downloads")
+        go(find("kogablocks.zip", ("ListItem", "Edit", "DataItem")), 2)
+        time.sleep(5); shot("added"); tree("added")
+        time.sleep(3)
+    finally:
+        rec.communicate(b"q")
+except Exception:
+    traceback.print_exc(); shot("error"); tree("error")
